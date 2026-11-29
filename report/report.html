@@ -242,7 +242,7 @@
   <text class="lab" x="653" y="179">fail</text>
 </svg>
 </div>
-<p class="small" style="margin-top:1.5mm">Every arrow is an Airflow task dependency (<code>[ingest_ctgov, ingest_faers] &gt;&gt; check_tables &gt;&gt; test_raw &gt;&gt; build_silver &gt;&gt; build_gold</code>). A failure at any gate stops the run, so gold is only rebuilt from data that passed every test. dbt runs from its own virtual environment inside the Airflow image (<a href="../Dockerfile.airflow"><code>Dockerfile.airflow</code></a>), so its dependencies cannot clash with Airflow's.</p>
+<p class="small" style="margin-top:1.5mm">Every arrow is an Airflow task dependency (<code>[ingest_ctgov, ingest_faers] &gt;&gt; check_tables &gt;&gt; test_raw &gt;&gt; build_silver &gt;&gt; build_gold</code>). A failure at any gate stops the run, so gold is only rebuilt from data that passed every test. dbt runs from its own virtual environment inside the Airflow image (<a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/Dockerfile.airflow"><code>Dockerfile.airflow</code></a>), so its dependencies cannot clash with Airflow's.</p>
 
 <!-- ======================= PAGE 2 ======================= -->
 <h2><span class="num">03</span>Database engine: PostgreSQL 16</h2>
@@ -255,12 +255,12 @@
   <tr><td>Queries</td><td>Star joins and grouped aggregates over a few columns (Q1&ndash;Q5)</td><td>B-tree indexes on surrogate and foreign keys; sub-second at this size</td></tr>
   <tr><td>Deployment</td><td>Airflow tasks, dbt and pgAdmin connect concurrently from separate containers</td><td>Needs a client&ndash;server database; <code>dbt-postgres</code> is the reference adapter</td></tr>
 </table>
-<p><b>Compared with DuckDB / ClickHouse.</b> A columnar engine reads only the columns a query touches and runs vectorised over them, an advantage for full scans such as Q5 that grows with volume. Here its costs fall on the operations we perform most. DuckDB is an embedded single-writer file, so separate Airflow tasks and clients cannot share it like a server. ClickHouse runs updates as asynchronous mutations, which complicates the SCD Type 2 snapshot, and would add a second service and SQL dialect. The trade-off we accept is slower scans if the full FAERS history (tens of millions of reports) were loaded; pre-aggregated gold tables or a DuckDB gold layer reading from PostgreSQL would then be the next step. Details: <a href="../docs/database_engine_choice.md"><code>docs/database_engine_choice.md</code></a>.</p>
+<p><b>Compared with DuckDB / ClickHouse.</b> A columnar engine reads only the columns a query touches and runs vectorised over them, an advantage for full scans such as Q5 that grows with volume. Here its costs fall on the operations we perform most. DuckDB is an embedded single-writer file, so separate Airflow tasks and clients cannot share it like a server. ClickHouse runs updates as asynchronous mutations, which complicates the SCD Type 2 snapshot, and would add a second service and SQL dialect. The trade-off we accept is slower scans if the full FAERS history (tens of millions of reports) were loaded; pre-aggregated gold tables or a DuckDB gold layer reading from PostgreSQL would then be the next step. Details: <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/docs/database_engine_choice.md"><code>docs/database_engine_choice.md</code></a>.</p>
 
 <h2><span class="num">04</span>Pipeline: Airflow DAG <code style="font-size:11pt">ingest_sources</code></h2>
 <figure>
   <img src="../images/airflow_graph.png" alt="Airflow graph view: ingest_faers and ingest_ctgov feed check_tables, then test_raw, build_silver and build_gold; all tasks succeeded">
-  <figcaption>Graph view of a successful run (<a href="../dags/ingest_sources.py"><code>dags/ingest_sources.py</code></a>). Manual schedule, one active run, 2 retries per task.</figcaption>
+  <figcaption>Graph view of a successful run (<a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/dags/ingest_sources.py"><code>dags/ingest_sources.py</code></a>). Manual schedule, one active run, 2 retries per task.</figcaption>
 </figure>
 <div class="grid g3">
   <div class="card"><span class="label">Parameterisation</span>
@@ -288,7 +288,7 @@
   <tr><td></td><td><code>snap_ct__studies</code></td><td>snapshot</td><td>SCD Type 2 trial history</td></tr>
   <tr><td>Gold</td><td><code>fact_adverse_event</code>, <code>fact_trial_drug</code>, <code>dim_trial</code>, <code>dim_drug</code>, <code>dim_condition</code>, <code>dim_reaction</code>, <code>dim_patient_profile</code>, <code>dim_date</code>, <code>bridge_trial_condition</code></td><td>table + indexes</td><td>Star schema with deterministic hash surrogate keys</td></tr>
 </table>
-<p>All dependencies are expressed with <code>ref()</code> and <code>source()</code>, so dbt derives the build order. The lineage graph and the dbt docs screenshot are in the <a href="../README.md#dbt-project">README</a>. Grains: <b>fact_adverse_event</b> has one row per suspect drug &times; reaction within the latest version of a FAERS report; <b>fact_trial_drug</b> has one row per drug &times; trial.</p>
+<p>All dependencies are expressed with <code>ref()</code> and <code>source()</code>, so dbt derives the build order. The lineage graph and the dbt docs screenshot are in the <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/README.md#dbt-project">README</a>. Grains: <b>fact_adverse_event</b> has one row per suspect drug &times; reaction within the latest version of a FAERS report; <b>fact_trial_drug</b> has one row per drug &times; trial.</p>
 
 <h3>Representative transformation: one FAERS document &rarr; fact rows</h3>
 <pre><span class="c">-- stg_faers__suspect_drugs.sql (simplified): explode the nested drug array, keep suspects only</span>
@@ -308,11 +308,11 @@
   <div class="card"><span class="label">Generic tests (YAML)</span>
     <code>unique</code> and <code>not_null</code> on every key, <code>relationships</code> from every fact foreign key to its dimension, <code>accepted_values</code> on decoded codes, and a custom <code>unique_combination</code> on the raw (id, version) keys.</div>
   <div class="card"><span class="label">Singular tests (<code>dbt/tests/</code>)</span>
-    Raw IDs match the JSON; min age &le; max age; one current version per trial; no overlapping SCD2 periods; schema drift. <b>Docs:</b> every model and column is described in <a href="../dbt/models/silver/_silver.yml"><code>_silver.yml</code></a> / <a href="../dbt/models/gold/_gold.yml"><code>_gold.yml</code></a>.</div>
+    Raw IDs match the JSON; min age &le; max age; one current version per trial; no overlapping SCD2 periods; schema drift. <b>Docs:</b> every model and column is described in <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/dbt/models/silver/_silver.yml"><code>_silver.yml</code></a> / <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/dbt/models/gold/_gold.yml"><code>_gold.yml</code></a>.</div>
 </div>
 
 <h2><span class="num">06</span>Results: business questions</h2>
-<p class="small" style="margin-bottom:1.5mm">From 1,997 trials and 2,000 FAERS reports (runs of 23 Nov 2026). SQL in <a href="../dbt/analyses/"><code>dbt/analyses/</code></a>; full tables in the README and <a href="../docs/results/queries.md"><code>docs/results/queries.md</code></a>.</p>
+<p class="small" style="margin-bottom:1.5mm">From 1,997 trials and 2,000 FAERS reports (runs of 23 Nov 2026). SQL in <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/tree/main/dbt/analyses"><code>dbt/analyses/</code></a>; full tables in the README and <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/docs/results/queries.md"><code>docs/results/queries.md</code></a>.</p>
 <div class="grid g5">
   <div class="card"><span class="label">Q1 · KPI 1</span><span class="stat">96 %</span>of trials open to women; phase 1 has most men-only (7.8 %)</div>
   <div class="card"><span class="label">Q2</span><span class="stat">77&ndash;90 %</span>open to women in healthy-volunteer trials, below most diseases</div>
@@ -324,7 +324,7 @@
 
 <!-- ======================= PAGE 4 ======================= -->
 <h2><span class="num">07</span>Extra credit B: semi-structured data integration</h2>
-<p><b>Approach.</b> Both sources are nested, versioned JSON. The DAG extracts only each record's ID and version, which form the idempotent primary key, and stores the <b>whole record unchanged as <code>JSONB</code></b>. All structural work happens in dbt silver. The profiling evidence below comes from five analyses in <a href="../dbt/analyses/semi_structured/"><code>dbt/analyses/semi_structured/</code></a>; results are in <a href="../docs/results/semi_structured.md"><code>docs/results/semi_structured.md</code></a>.</p>
+<p><b>Approach.</b> Both sources are nested, versioned JSON. The DAG extracts only each record's ID and version, which form the idempotent primary key, and stores the <b>whole record unchanged as <code>JSONB</code></b>. All structural work happens in dbt silver. The profiling evidence below comes from five analyses in <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/tree/main/dbt/analyses/semi_structured"><code>dbt/analyses/semi_structured/</code></a>; results are in <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/docs/results/semi_structured.md"><code>docs/results/semi_structured.md</code></a>.</p>
 <table>
   <tr><th style="width:21%">Structure</th><th style="width:40%">Evidence from our data</th><th>Handling in silver</th></tr>
   <tr><td>Nested objects</td><td>Paths up to 4 levels deep, e.g. <code>patient.drug[].openfda.generic_name[]</code></td><td><code>-&gt;</code>, <code>-&gt;&gt;</code>, <code>#&gt;&gt;</code>, <code>jsonb_path_query_array</code></td></tr>
@@ -350,7 +350,7 @@
   <tr><td>Type safety at load</td><td>Weak: only keys are typed; enforced later by silver casts and dbt tests</td><td>Strong: typed columns, <code>NOT NULL</code>, foreign keys</td></tr>
   <tr><td>Storage and parsing</td><td>About 23&times; larger; JSON re-parsed on each run</td><td>Compact; cheap typed scans</td></tr>
 </table>
-<p><b>Why it fits here.</b> The sources are external and versioned, the questions are still evolving and the volume is small. Whole documents make every silver and gold table rebuildable without calling the APIs again, and keep all structural logic in one tested place; type safety is recovered one layer later. At full FAERS scale, the most-used paths would be extracted into typed columns at load. MongoDB would add a second database and an extract step before dbt.<br>Write-up: <a href="../docs/semi_structured_integration.md"><code>docs/semi_structured_integration.md</code></a>.</p>
+<p><b>Why it fits here.</b> The sources are external and versioned, the questions are still evolving and the volume is small. Whole documents make every silver and gold table rebuildable without calling the APIs again, and keep all structural logic in one tested place; type safety is recovered one layer later. At full FAERS scale, the most-used paths would be extracted into typed columns at load. MongoDB would add a second database and an extract step before dbt.<br>Write-up: <a href="https://github.com/annmarleenvarul/women-in-drug-research-and-safety/blob/main/docs/semi_structured_integration.md"><code>docs/semi_structured_integration.md</code></a>.</p>
 
 <!-- ======================= PAGE 5 ======================= -->
 <h2><span class="num">08</span>Team roles and contributions</h2>
