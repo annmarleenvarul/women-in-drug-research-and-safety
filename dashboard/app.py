@@ -37,3 +37,10 @@ fig2 = px.bar(serious, x="age_band", y="pct_serious", color="sex", barmode="grou
 
 st.plotly_chart(fig2, use_container_width=True)
 
+# Validation
+st.header("Validation")
+
+st.write(q5[(q5["age_band"] == "18-44") & (q5["sex"] == "Female")][["reports", "pct_serious"]])
+
+st.write("Q4 filter:", reactions["sex"].isin(sex).all())
+st.write("Q5 filter:", serious["sex"].isin(sex).all())
